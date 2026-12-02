@@ -3,7 +3,6 @@ package com.healthmanagement.hospitalmanagement.controller;
 import com.healthmanagement.hospitalmanagement.API.API_Response;
 import com.healthmanagement.hospitalmanagement.dto.PatientRequest;
 import com.healthmanagement.hospitalmanagement.dto.PatientResponse;
-import com.healthmanagement.hospitalmanagement.entity.Patient;
 import com.healthmanagement.hospitalmanagement.service.PatientService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -13,7 +12,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Timer;
 
 @RestController
 @RequestMapping("/patient")
@@ -22,38 +20,82 @@ public class PatientController {
 
     private final PatientService service;
 
-    //add
     @PostMapping("/add")
-    public ResponseEntity<API_Response<PatientResponse>> add(@Valid @RequestBody PatientRequest pnt) {
-        PatientResponse p=service.add(pnt);
+    public ResponseEntity<API_Response<PatientResponse>> add(
+            @Valid @RequestBody PatientRequest request) {
 
-        API_Response ap=new API_Response(HttpStatus.CREATED.value(), true,"Patient added successfully", LocalDateTime.now(),p);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ap);
+        PatientResponse patient = service.add(request);
+
+        return buildResponse(
+                HttpStatus.CREATED,
+                "Patient added successfully",
+                patient
+        );
     }
 
-    //get patient details
     @GetMapping("/all")
-    public List<PatientResponse> getall() {
-        return service.getall();
+    public ResponseEntity<API_Response<List<PatientResponse>>> getall() {
+
+        List<PatientResponse> patients = service.getall();
+
+        return buildResponse(
+                HttpStatus.OK,
+                "Patients fetched successfully",
+                patients
+        );
     }
 
-    //get patient detail by id
     @GetMapping("/{id}")
-    public PatientResponse getid(@PathVariable Long id) {
-        return service.getid(id);
+    public ResponseEntity<API_Response<PatientResponse>> getid(
+            @PathVariable Long id) {
+
+        PatientResponse patient = service.getid(id);
+
+        return buildResponse(
+                HttpStatus.OK,
+                "Patient fetched successfully",
+                patient
+        );
     }
 
-    //update patient
     @PutMapping("/update/{id}")
-    public PatientResponse update(@Valid @RequestBody PatientRequest request,
-                          @PathVariable Long id) {
-        return service.update(request, id);
+    public ResponseEntity<API_Response<PatientResponse>> update(
+            @Valid @RequestBody PatientRequest request,
+            @PathVariable Long id) {
+
+        PatientResponse patient = service.update(request, id);
+
+        return buildResponse(
+                HttpStatus.OK,
+                "Patient updated successfully",
+                patient
+        );
     }
 
-    //delete
     @DeleteMapping("/delete/{id}")
-    public String delete(@PathVariable Long id) {
+    public ResponseEntity<API_Response<Void>> delete(
+            @PathVariable Long id) {
+
         service.delete(id);
-        return "Patient deleted successfully";
+
+        return buildResponse(
+                HttpStatus.OK,
+                "Patient deleted successfully",
+                null
+        );
+    }
+
+    private <T> ResponseEntity<API_Response<T>> buildResponse(
+            HttpStatus status, String message, T data) {
+
+        API_Response<T> response = new API_Response<>(
+                status.value(),
+                true,
+                message,
+                LocalDateTime.now(),
+                data
+        );
+
+        return ResponseEntity.status(status).body(response);
     }
 }

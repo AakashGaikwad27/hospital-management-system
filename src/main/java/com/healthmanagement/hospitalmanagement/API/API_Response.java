@@ -15,8 +15,7 @@ public class API_Response<T> {
 
     private int status;
     private boolean success;
-    private String Message;
+    private String message;
     private LocalDateTime timestamp;
     private T data;
-
 }

@@ -8,25 +8,23 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 public class PatientResponse {
 
+    private Long id;
     private String patientcode;
     private String firstname;
     private String lastname;
     private String age;
     private gender gender;
     private String email;
-    private Long aadhar;
-    private Long  mobile;
+    private Long mobile;
     private bloodgroup bloodgroup;
     private String address;
     private String emergencycontact;
     private String admitdate;
     private patientstatus status;
-
 }
