@@ -6,6 +6,8 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.security.authentication.AuthenticationServiceException;
 
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
@@ -130,17 +133,15 @@ public class GlobalException {
                 "Requested endpoint not found"
         );
     }
+
     @ExceptionHandler(BusinessRuleException.class)
     public ResponseEntity<ErrorResponse> handleBusinessRuleException(
-            BusinessRuleException exception) {
+            BusinessRuleException ex) {
 
-        ErrorResponse response = new ErrorResponse(
-                HttpStatus.CONFLICT.value(),
-                exception.getMessage(),
-                LocalDateTime.now()
+        return buildError(
+                HttpStatus.CONFLICT,
+                ex.getMessage()
         );
-
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -154,6 +155,48 @@ public class GlobalException {
                         "HTTP method is not supported for this endpoint",
                         LocalDateTime.now()
                 ));
+    }
+    @ExceptionHandler(AuthenticationServiceException.class)
+    public ResponseEntity<ErrorResponse> handleAuthenticationServiceException(
+            AuthenticationServiceException ex) {
+
+        log.error("Authentication service failure: {}",
+                ex.getClass().getSimpleName());
+
+        return buildError(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Authentication service is temporarily unavailable"
+        );
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthenticationException(
+            AuthenticationException ex) {
+
+        return buildError(
+                HttpStatus.UNAUTHORIZED,
+                "Invalid credentials or account unavailable"
+        );
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDeniedException(
+            AccessDeniedException ex) {
+
+        return buildError(
+                HttpStatus.FORBIDDEN,
+                "Access denied"
+        );
+    }
+
+    @ExceptionHandler(InvalidPasswordException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPassword(
+            InvalidPasswordException ex) {
+
+        return buildError(
+                HttpStatus.BAD_REQUEST,
+                ex.getMessage()
+        );
     }
 
     @ExceptionHandler(Exception.class)
