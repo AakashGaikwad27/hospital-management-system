@@ -170,6 +170,9 @@ public class SecurityConfig {
                                 "/department/**"
                         ).hasRole("ADMIN")
 
+                        .requestMatchers(HttpMethod.GET, "/scheduling/me/schedules", "/scheduling/me/leaves").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.GET, "/scheduling/doctors/{doctorId}/availability").hasAnyRole("ADMIN", "DOCTOR", "PATIENT", "RECEPTIONIST")
+                        .requestMatchers("/scheduling/**").hasRole("ADMIN")
                         .anyRequest().denyAll())
 
                 .authenticationProvider(authenticationProvider())
