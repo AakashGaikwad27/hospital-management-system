@@ -173,6 +173,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/scheduling/me/schedules", "/scheduling/me/leaves").hasRole("DOCTOR")
                         .requestMatchers(HttpMethod.GET, "/scheduling/doctors/{doctorId}/availability").hasAnyRole("ADMIN", "DOCTOR", "PATIENT", "RECEPTIONIST")
                         .requestMatchers("/scheduling/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/appointments").hasAnyRole("ADMIN", "RECEPTIONIST", "PATIENT")
+                        .requestMatchers(HttpMethod.PATCH, "/appointments/{id}/reschedule").hasAnyRole("ADMIN", "RECEPTIONIST", "PATIENT")
+                        .requestMatchers(HttpMethod.PATCH, "/appointments/{id}/status").hasAnyRole("ADMIN", "RECEPTIONIST", "DOCTOR")
+                        .requestMatchers(HttpMethod.GET, "/appointments/me/daily").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.GET, "/appointments/statistics").hasAnyRole("ADMIN", "DOCTOR")
+                        .requestMatchers(HttpMethod.GET, "/appointments", "/appointments/{id}", "/appointments/{id}/history").hasAnyRole("ADMIN", "DOCTOR", "PATIENT", "RECEPTIONIST")
+                        .requestMatchers(HttpMethod.PATCH, "/appointments/{id}/cancel").hasAnyRole("ADMIN", "DOCTOR", "PATIENT", "RECEPTIONIST")
                         .anyRequest().denyAll())
 
                 .authenticationProvider(authenticationProvider())

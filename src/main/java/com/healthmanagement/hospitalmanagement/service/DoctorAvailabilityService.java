@@ -16,6 +16,7 @@ import java.util.*;
 @PreAuthorize("hasAnyRole('ADMIN','DOCTOR','PATIENT','RECEPTIONIST')")
 public class DoctorAvailabilityService {
     private final DoctorRepository doctors;
+    private final AppointmentRepository appointments;
     private final DoctorScheduleRepository schedules;
     private final DoctorScheduleBreakRepository breaks;
     private final DoctorLeaveRepository leaves;
@@ -43,6 +44,7 @@ public class DoctorAvailabilityService {
                 LocalTime slotStart = start;
                 if (date.equals(now.toLocalDate()) && !start.isAfter(now.toLocalTime())) continue;
                 if (pauses.stream().anyMatch(b -> slotStart.isBefore(b.getEndTime()) && b.getStartTime().isBefore(end))) continue;
+                if (!appointments.findDoctorConflicts(doctorId,date,start,end,EnumSet.of(AppointmentStatus.PENDING,AppointmentStatus.CONFIRMED,AppointmentStatus.CHECKED_IN,AppointmentStatus.IN_PROGRESS,AppointmentStatus.COMPLETED)).isEmpty()) continue;
                 result.add(new DoctorAvailabilityResponse.Slot(shift.getId(),start,end));
             }
         }
