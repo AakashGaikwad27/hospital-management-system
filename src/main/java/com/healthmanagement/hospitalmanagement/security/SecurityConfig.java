@@ -180,6 +180,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/appointments/statistics").hasAnyRole("ADMIN", "DOCTOR")
                         .requestMatchers(HttpMethod.GET, "/appointments", "/appointments/{id}", "/appointments/{id}/history").hasAnyRole("ADMIN", "DOCTOR", "PATIENT", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.PATCH, "/appointments/{id}/cancel").hasAnyRole("ADMIN", "DOCTOR", "PATIENT", "RECEPTIONIST")
+                        .requestMatchers(HttpMethod.GET, "/medical-records/statistics").hasAnyRole("ADMIN", "DOCTOR")
+                        .requestMatchers(HttpMethod.GET, "/medical-records/{id}/amendments").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.GET, "/medical-records", "/medical-records/{id}").hasAnyRole("DOCTOR", "PATIENT")
+                        .requestMatchers(HttpMethod.POST, "/medical-records", "/medical-records/{id}/amendments").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.PUT, "/medical-records/{id}").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.PATCH, "/medical-records/{id}/finalize").hasRole("DOCTOR")
                         .anyRequest().denyAll())
 
                 .authenticationProvider(authenticationProvider())

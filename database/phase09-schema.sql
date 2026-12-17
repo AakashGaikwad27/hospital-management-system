@@ -1,0 +1,41 @@
+USE java;
+CREATE TABLE medical_records (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ reference VARCHAR(40) NOT NULL UNIQUE,
+ appointment_id BIGINT NOT NULL UNIQUE,
+ status VARCHAR(20) NOT NULL,
+ symptoms VARCHAR(2000),
+ diagnosis VARCHAR(2000),
+ allergies VARCHAR(1000),
+ treatment_plan VARCHAR(2000),
+ clinical_notes VARCHAR(4000),
+ systolic INT,
+ diastolic INT,
+ heart_rate INT,
+ temperature DECIMAL(5,2),
+ oxygen_saturation INT,
+ height_cm DECIMAL(6,2),
+ weight_kg DECIMAL(6,2),
+ follow_up_date DATE,
+ bmi DECIMAL(9,2),
+ created_at DATETIME(6) NOT NULL,
+ updated_at DATETIME(6) NOT NULL,
+ finalized_at DATETIME(6),
+ version BIGINT NOT NULL DEFAULT 0,
+ FOREIGN KEY (appointment_id) REFERENCES appointments(id),
+ CHECK (status IN ('DRAFT','FINALIZED')),
+ INDEX idx_medical_status (status)
+);
+CREATE TABLE medical_record_amendments (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ medical_record_id BIGINT NOT NULL,
+ actor_id BIGINT NOT NULL,
+ action VARCHAR(20) NOT NULL,
+ reason VARCHAR(500),
+ previous_snapshot LONGTEXT,
+ new_snapshot LONGTEXT NOT NULL,
+ created_at DATETIME(6) NOT NULL,
+ FOREIGN KEY (medical_record_id) REFERENCES medical_records(id),
+ FOREIGN KEY (actor_id) REFERENCES users(id),
+ INDEX idx_medical_amendment (medical_record_id,created_at)
+);
