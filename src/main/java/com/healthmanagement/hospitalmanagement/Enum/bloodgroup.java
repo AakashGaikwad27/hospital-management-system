@@ -10,3 +10,6 @@ public enum bloodgroup {
     O_POSITIVE,
     O_NEGATIVE,
 }
+
+//cd "C:\Tools\Malipit\mailpit-windows-amd64"
+//.\mailpit.exe --listen 127.0.0.1:8025 --smtp 127.0.0.1:1025

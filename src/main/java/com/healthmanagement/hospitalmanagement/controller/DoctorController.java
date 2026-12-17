@@ -4,6 +4,8 @@ import com.healthmanagement.hospitalmanagement.API.API_Response;
 import com.healthmanagement.hospitalmanagement.Enum.doctorstatus;
 import com.healthmanagement.hospitalmanagement.dto.DoctorRequest;
 import com.healthmanagement.hospitalmanagement.dto.DoctorResponse;
+import com.healthmanagement.hospitalmanagement.dto.DoctorDirectoryResponse;
+import com.healthmanagement.hospitalmanagement.dto.UserResponse;
 import com.healthmanagement.hospitalmanagement.service.DoctorService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -12,6 +14,7 @@ import jakarta.validation.constraints.Max;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -20,6 +23,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/doctor")
 @RequiredArgsConstructor
+@PreAuthorize("hasRole('ADMIN')")
 public class DoctorController {
 
     private final DoctorService service;
@@ -158,6 +162,48 @@ public class DoctorController {
                 "Doctors sorted by consultation fee",
                 service.sortByFee()
         );
+    }
+
+    @PatchMapping("/{doctorId}/link-user/{userId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<API_Response<DoctorResponse>> linkUserAccount(
+            @PathVariable Long doctorId,
+            @PathVariable Long userId) {
+
+        return buildResponse(
+                HttpStatus.OK,
+                "Doctor user account linked successfully",
+                service.linkUserAccount(doctorId, userId)
+        );
+    }
+
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('DOCTOR')")
+    public ResponseEntity<API_Response<DoctorResponse>> getCurrentDoctor() {
+
+        return buildResponse(
+                HttpStatus.OK,
+                "Doctor profile fetched successfully",
+                service.getCurrentDoctor()
+        );
+    }
+
+    @GetMapping("/{doctorId}/account")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<API_Response<UserResponse>> getDoctorAccount(
+            @PathVariable Long doctorId) {
+
+        return buildResponse(
+                HttpStatus.OK,
+                "Doctor account fetched successfully",
+                service.getDoctorAccount(doctorId)
+        );
+    }
+
+    @GetMapping("/directory")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR', 'RECEPTIONIST', 'PATIENT')")
+    public ResponseEntity<API_Response<List<DoctorDirectoryResponse>>> getDirectory() {
+        return buildResponse(HttpStatus.OK, "Doctor directory fetched successfully", service.getDirectory());
     }
 
     private <T> ResponseEntity<API_Response<T>> buildResponse(

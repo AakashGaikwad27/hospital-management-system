@@ -12,12 +12,15 @@ import com.healthmanagement.hospitalmanagement.entity.User;
 import com.healthmanagement.hospitalmanagement.repository.UserRepository;
 import com.healthmanagement.hospitalmanagement.security.JwtService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
@@ -35,6 +38,12 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
 
     private final JwtService jwtService;
+
+    @Value("${app.security.max-failed-attempts:5}")
+    private int maxFailedAttempts;
+
+    @Value("${app.security.lock-minutes:15}")
+    private int lockMinutes;
 
     @Transactional
     public UserResponse register(RegisterRequest request) {
@@ -60,24 +69,17 @@ public class AuthService {
         User user = new User();
 
         user.setFirstname(request.getFirstname().trim());
-
         user.setLastname(request.getLastname().trim());
-
         user.setEmail(email);
-
         user.setMobile(mobile);
 
         user.setPassword(
                 passwordEncoder.encode(request.getPassword()));
 
         user.setRole(role.PATIENT);
-
         user.setStatus(userstatus.PENDING_VERIFICATION);
-
         user.setEmailverified(false);
-
         user.setFailedloginattempts(0);
-
         user.setPasswordchangedat(LocalDateTime.now());
 
         User savedUser = userRepository.save(user);
@@ -85,35 +87,66 @@ public class AuthService {
         return mapToUserResponse(savedUser);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = BadCredentialsException.class)
     public AuthResponse login(LoginRequest request) {
 
         String email = normalizeEmail(request.getEmail());
 
         validatePasswordLength(request.getPassword());
 
-        Authentication authentication =
-                authenticationManager.authenticate(
-                        new UsernamePasswordAuthenticationToken(
-                                email,
-                                request.getPassword()
-                        )
-                );
+        User user = userRepository
+                .findByEmailForUpdate(email)
+                .orElse(null);
+
+        LocalDateTime attemptTime = LocalDateTime.now();
+        if (user != null && user.getStatus() == userstatus.ACTIVE
+                && user.getLockuntil() != null
+                && !user.getLockuntil().isAfter(attemptTime)) {
+            user.setLockuntil(null);
+            user.setFailedloginattempts(0);
+        }
+
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(email, request.getPassword()));
+        } catch (BadCredentialsException exception) {
+            if (user != null && user.getStatus() == userstatus.ACTIVE
+                    && user.isEmailverified()
+                    && (user.getLockuntil() == null || !user.getLockuntil().isAfter(attemptTime))) {
+                int attempts = user.getFailedloginattempts() + 1;
+                user.setFailedloginattempts(attempts);
+                if (attempts >= maxFailedAttempts) {
+                    user.setLockuntil(attemptTime.plusMinutes(lockMinutes));
+                    user.invalidateTokens();
+                }
+                userRepository.save(user);
+            }
+            throw exception;
+        }
+
+        if (user == null) {
+
+            throw new BadCredentialsException(
+                    "Invalid email or password");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        if (user.getStatus() != userstatus.ACTIVE
+                || !user.isEmailverified()
+                || (user.getLockuntil() != null
+                && user.getLockuntil().isAfter(now))) {
+
+            throw new BadCredentialsException(
+                    "Invalid credentials or account unavailable");
+        }
 
         UserDetails userDetails =
                 (UserDetails) authentication.getPrincipal();
 
-        User user = userRepository
-                .findByEmailIgnoreCase(userDetails.getUsername())
-                .orElseThrow(() ->
-                        new org.springframework.security
-                                .authentication.BadCredentialsException(
-                                "Invalid email or password"));
-
-        user.setLastlogin(LocalDateTime.now());
-
+        user.setLastlogin(now);
         user.setFailedloginattempts(0);
-
         user.setLockuntil(null);
 
         User savedUser = userRepository.save(user);
@@ -150,26 +183,34 @@ public class AuthService {
     }
 
     private void validatePassword(String password) {
-        if (password == null || password.length() < 12) {
-            throw new InvalidPasswordException(
-                    "Password must contain at least 12 characters"
-            );
-        }
 
         validatePasswordLength(password);
+
+        if (password.length() < 12) {
+
+            throw new InvalidPasswordException(
+                    "Password must contain at least 12 characters");
+        }
     }
 
     private void validatePasswordLength(String password) {
+
         if (password == null || password.isBlank()) {
+
             throw new InvalidPasswordException(
-                    "Password is required"
-            );
+                    "Password is required");
+        }
+
+        if (password.length() > 64) {
+
+            throw new InvalidPasswordException(
+                    "Password must not exceed 64 characters");
         }
 
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+
             throw new InvalidPasswordException(
-                    "Password must not exceed 72 bytes"
-            );
+                    "Password must not exceed 72 bytes");
         }
     }
 }

@@ -60,10 +60,16 @@ public class JwtService {
             Map<String, Object> extraClaims,
             UserDetails userDetails) {
 
+        if (!(userDetails instanceof VersionedUserDetails principal)) {
+            throw new IllegalArgumentException("Versioned principal required");
+        }
+        Map<String, Object> claims = new HashMap<>(extraClaims);
+        claims.put("uid", principal.getUserId().toString());
+        claims.put("ver", Long.toString(principal.getTokenVersion()));
         long currentTime = System.currentTimeMillis();
 
         return Jwts.builder()
-                .claims(extraClaims)
+                .claims(claims)
                 .subject(userDetails.getUsername())
                 .issuedAt(new Date(currentTime))
                 .expiration(new Date(currentTime + jwtExpiration))
@@ -79,7 +85,10 @@ public class JwtService {
 
             Claims claims = extractAllClaims(token);
 
-            return userDetails.getUsername().equals(claims.getSubject())
+            return userDetails instanceof VersionedUserDetails principal
+                    && principal.getUserId().toString().equals(claims.get("uid"))
+                    && Long.toString(principal.getTokenVersion()).equals(claims.get("ver"))
+                    && userDetails.getUsername().equals(claims.getSubject())
                     && claims.getExpiration() != null
                     && claims.getExpiration().after(new Date())
                     && userDetails.isEnabled()

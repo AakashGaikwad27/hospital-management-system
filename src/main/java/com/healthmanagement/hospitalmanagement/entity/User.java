@@ -51,6 +51,13 @@ public class User {
     @Column(nullable = false)
     private int failedloginattempts = 0;
 
+    @Column(nullable = false)
+    private long tokenversion = 0;
+
+    public void invalidateTokens() {
+        tokenversion = Math.incrementExact(tokenversion);
+    }
+
     private LocalDateTime lockuntil;
 
     private LocalDateTime lastlogin;

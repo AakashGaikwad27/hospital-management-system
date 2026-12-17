@@ -62,4 +62,13 @@ public class Patient {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private patientstatus status;
+
+    @OneToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(
+            name = "user_id",
+            unique = true,
+            nullable = true,
+            foreignKey = @ForeignKey(name = "fk_patient_user")
+    )
+    private User user;
 }

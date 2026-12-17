@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -121,10 +122,47 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
 
                         .requestMatchers(
-                                org.springframework.http.HttpMethod.POST,
+                                HttpMethod.POST,
                                 "/auth/register",
-                                "/auth/login"
+                                "/auth/login",
+                                "/auth/verification/request",
+                                "/auth/verification/confirm"
                         ).permitAll()
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/user/me"
+                        ).authenticated()
+
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/user/me/password"
+                        ).authenticated()
+
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/user/me/profile"
+                        ).authenticated()
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/doctor/me"
+                        ).hasRole("DOCTOR")
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/patient/me"
+                        ).hasRole("PATIENT")
+
+                        .requestMatchers(HttpMethod.GET, "/doctor/directory", "/department/directory")
+                        .hasAnyRole("ADMIN", "DOCTOR", "RECEPTIONIST", "PATIENT")
+
+                        .requestMatchers(HttpMethod.POST, "/patient/add")
+                        .hasAnyRole("ADMIN", "RECEPTIONIST")
+
+                        .requestMatchers(
+                                "/user/**"
+                        ).hasRole("ADMIN")
 
                         .requestMatchers(
                                 "/patient/**",

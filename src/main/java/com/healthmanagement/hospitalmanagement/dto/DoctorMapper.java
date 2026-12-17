@@ -16,14 +16,21 @@ public interface DoctorMapper {
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "department", ignore = true)
+    @Mapping(target = "user", ignore = true)
     Doctor toEntity(DoctorRequest request);
 
     @Mapping(target = "departmentId", source = "department.id")
     @Mapping(target = "departmentName", source = "department.departmentname")
+    @Mapping(target = "userId", source = "user.id")
+    @Mapping(
+            target = "accountLinked",
+            expression = "java(doctor.getUser() != null)"
+    )
     DoctorResponse toResponse(Doctor doctor);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "department", ignore = true)
+    @Mapping(target = "user", ignore = true)
     void updateDoctorFromRequest(
             DoctorRequest request,
             @MappingTarget Doctor doctor

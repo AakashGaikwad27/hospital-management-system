@@ -8,6 +8,7 @@ import com.healthmanagement.hospitalmanagement.Exception.ResourceNotFound;
 import com.healthmanagement.hospitalmanagement.dto.DepartmentMapper;
 import com.healthmanagement.hospitalmanagement.dto.DepartmentRequest;
 import com.healthmanagement.hospitalmanagement.dto.DepartmentResponse;
+import com.healthmanagement.hospitalmanagement.dto.DepartmentDirectoryResponse;
 import com.healthmanagement.hospitalmanagement.dto.DoctorMapper;
 import com.healthmanagement.hospitalmanagement.dto.DoctorResponse;
 import com.healthmanagement.hospitalmanagement.entity.Department;
@@ -15,7 +16,9 @@ import com.healthmanagement.hospitalmanagement.entity.Doctor;
 import com.healthmanagement.hospitalmanagement.repository.DepartmentRepository;
 import com.healthmanagement.hospitalmanagement.repository.DoctorRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashMap;
@@ -25,6 +28,7 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
+@PreAuthorize("hasRole('ADMIN')")
 public class DepartmentService {
 
     private final DepartmentRepository dr;
@@ -56,10 +60,10 @@ public class DepartmentService {
         return dm.toResponse(findDepartmentById(id));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DepartmentResponse update(DepartmentRequest request, Long id) {
 
-        Department department = findDepartmentById(id);
+        Department department = findDepartmentByIdForUpdate(id);
 
         normalizeRequest(request);
         validateDuplicates(request, id);
@@ -77,12 +81,13 @@ public class DepartmentService {
         return dm.toResponse(dr.save(department));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public String delete(Long id) {
 
-        Department department = findDepartmentById(id);
+        Department department = findDepartmentByIdForUpdate(id);
 
         if (department.getHeadDoctor() != null) {
+
             throw new BusinessRuleException(
                     "Remove the department head before deactivating the department"
             );
@@ -174,20 +179,22 @@ public class DepartmentService {
         return statistics;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DoctorResponse assignDoctor(Long departmentId, Long doctorId) {
 
-        Department department = findDepartmentById(departmentId);
+        Doctor doctor = findDoctorByIdForUpdate(doctorId);
+
+        Department department = findDepartmentByIdForUpdate(departmentId);
 
         if (department.getStatus() != departmentstatus.ACTIVE) {
+
             throw new BusinessRuleException(
                     "Doctors can only be assigned to active departments"
             );
         }
 
-        Doctor doctor = findDoctorById(doctorId);
-
         if (doctor.getDoctorstatus() != doctorstatus.ACTIVE) {
+
             throw new BusinessRuleException(
                     "Only active doctors can be assigned to departments"
             );
@@ -291,20 +298,22 @@ public class DepartmentService {
         return statistics;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DepartmentResponse assignHead(Long departmentId, Long doctorId) {
 
-        Department department = findDepartmentById(departmentId);
+        Doctor doctor = findDoctorByIdForUpdate(doctorId);
+
+        Department department = findDepartmentByIdForUpdate(departmentId);
 
         if (department.getStatus() != departmentstatus.ACTIVE) {
+
             throw new BusinessRuleException(
                     "Only active departments can have a department head"
             );
         }
 
-        Doctor doctor = findDoctorById(doctorId);
-
         if (doctor.getDoctorstatus() != doctorstatus.ACTIVE) {
+
             throw new BusinessRuleException(
                     "Only active doctors can become department head"
             );
@@ -337,6 +346,7 @@ public class DepartmentService {
         Department department = findDepartmentById(departmentId);
 
         if (department.getHeadDoctor() == null) {
+
             throw new ResourceNotFound(
                     "No department head assigned to department ID: "
                             + departmentId
@@ -346,10 +356,10 @@ public class DepartmentService {
         return doctorMapper.toResponse(department.getHeadDoctor());
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DepartmentResponse removeHead(Long departmentId) {
 
-        Department department = findDepartmentById(departmentId);
+        Department department = findDepartmentByIdForUpdate(departmentId);
 
         department.setHeadDoctor(null);
 
@@ -380,9 +390,17 @@ public class DepartmentService {
                 ));
     }
 
-    private Doctor findDoctorById(Long id) {
+    private Department findDepartmentByIdForUpdate(Long id) {
 
-        return doctorRepository.findById(id)
+        return dr.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFound(
+                        "Department not found with ID: " + id
+                ));
+    }
+
+    private Doctor findDoctorByIdForUpdate(Long id) {
+
+        return doctorRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFound(
                         "Doctor not found with ID: " + id
                 ));
@@ -426,5 +444,11 @@ public class DepartmentService {
         if (request.getDescription() != null) {
             request.setDescription(request.getDescription().trim());
         }
+    }
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR', 'RECEPTIONIST', 'PATIENT')")
+    public List<DepartmentDirectoryResponse> getDirectory() {
+        return dr.findByStatus(departmentstatus.ACTIVE).stream()
+                .map(d -> new DepartmentDirectoryResponse(d.getId(), d.getDepartmentname(), d.getDescription(), d.getLocation()))
+                .toList();
     }
 }

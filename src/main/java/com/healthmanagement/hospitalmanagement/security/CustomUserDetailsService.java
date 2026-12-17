@@ -36,7 +36,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                         && (user.getLockuntil() == null
                         || !user.getLockuntil().isAfter(LocalDateTime.now()));
 
-        return org.springframework.security.core.userdetails.User
+        UserDetails details = org.springframework.security.core.userdetails.User
                 .withUsername(user.getEmail())
                 .password(user.getPassword())
                 .roles(user.getRole().name())
@@ -45,5 +45,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .accountExpired(false)
                 .credentialsExpired(false)
                 .build();
+
+        return new VersionedUserDetails(details, user.getId(), user.getTokenversion());
     }
 }

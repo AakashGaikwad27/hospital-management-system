@@ -4,11 +4,13 @@ import com.healthmanagement.hospitalmanagement.API.API_Response;
 import com.healthmanagement.hospitalmanagement.Enum.departmentstatus;
 import com.healthmanagement.hospitalmanagement.dto.DepartmentRequest;
 import com.healthmanagement.hospitalmanagement.dto.DepartmentResponse;
+import com.healthmanagement.hospitalmanagement.dto.DepartmentDirectoryResponse;
 import com.healthmanagement.hospitalmanagement.dto.DoctorResponse;
 import com.healthmanagement.hospitalmanagement.service.DepartmentService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +22,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/department")
 @RequiredArgsConstructor
+@PreAuthorize("hasRole('ADMIN')")
 public class DepartmentController {
 
     private final DepartmentService service;
@@ -238,6 +241,12 @@ public class DepartmentController {
                 "Departments with head retrieved successfully",
                 service.getDepartmentsWithHead()
         );
+    }
+
+    @GetMapping("/directory")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR', 'RECEPTIONIST', 'PATIENT')")
+    public ResponseEntity<API_Response<List<DepartmentDirectoryResponse>>> getDirectory() {
+        return buildResponse(HttpStatus.OK, "Department directory fetched successfully", service.getDirectory());
     }
 
     private <T> ResponseEntity<API_Response<T>> buildResponse(

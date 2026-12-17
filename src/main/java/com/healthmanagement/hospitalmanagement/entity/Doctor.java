@@ -73,4 +73,13 @@ public class Doctor {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "department_id")
     private Department department;
+
+    @OneToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(
+            name = "user_id",
+            unique = true,
+            nullable = true,
+            foreignKey = @ForeignKey(name = "fk_doctor_user")
+    )
+    private User user;
 }

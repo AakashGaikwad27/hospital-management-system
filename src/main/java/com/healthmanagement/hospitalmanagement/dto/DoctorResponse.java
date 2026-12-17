@@ -51,4 +51,8 @@ public class DoctorResponse {
     private Long departmentId;
 
     private String departmentName;
+
+    private Long userId;
+
+    private boolean accountLinked;
 }

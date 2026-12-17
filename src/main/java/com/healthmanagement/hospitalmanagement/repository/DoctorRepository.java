@@ -2,7 +2,11 @@ package com.healthmanagement.hospitalmanagement.repository;
 
 import com.healthmanagement.hospitalmanagement.Enum.doctorstatus;
 import com.healthmanagement.hospitalmanagement.entity.Doctor;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -50,4 +54,18 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
             Long departmentId,
             doctorstatus status
     );
+
+    Optional<Doctor> findByUser_Id(Long userId);
+
+    boolean existsByUser_Id(Long userId);
+
+    List<Doctor> findByUserIsNull();
+
+    List<Doctor> findByUserIsNotNull();
+
+    long countByUserIsNotNull();
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM Doctor d WHERE d.id = :id")
+    Optional<Doctor> findByIdForUpdate(@Param("id") Long id);
 }

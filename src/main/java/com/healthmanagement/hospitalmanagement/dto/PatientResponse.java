@@ -27,4 +27,6 @@ public class PatientResponse {
     private String emergencycontact;
     private String admitdate;
     private patientstatus status;
+    private Long userId;
+    private boolean accountLinked;
 }
