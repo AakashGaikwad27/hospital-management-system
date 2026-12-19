@@ -7,6 +7,9 @@ import com.healthmanagement.hospitalmanagement.dto.RegisterRequest;
 import com.healthmanagement.hospitalmanagement.dto.UserResponse;
 import com.healthmanagement.hospitalmanagement.service.AuthService;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
+import com.healthmanagement.hospitalmanagement.service.LoginRateLimitService;
+import com.healthmanagement.hospitalmanagement.Exception.ErrorResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +23,7 @@ import java.time.LocalDateTime;
 public class AuthController {
 
     private final AuthService authService;
+    private final LoginRateLimitService loginRateLimitService;
 
     @PostMapping("/register")
     public ResponseEntity<API_Response<UserResponse>> register(
@@ -35,8 +39,14 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<API_Response<AuthResponse>> login(
-            @Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<?> login(
+            @Valid @RequestBody LoginRequest request, HttpServletRequest servletRequest) {
+
+        if (!loginRateLimitService.allowRequest(servletRequest.getRemoteAddr())) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header("Retry-After", "60")
+                    .body(new ErrorResponse(429, "Too many login requests", LocalDateTime.now()));
+        }
 
         AuthResponse authResponse = authService.login(request);
 

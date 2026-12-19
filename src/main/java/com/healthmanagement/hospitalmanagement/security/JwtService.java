@@ -1,6 +1,7 @@
 package com.healthmanagement.hospitalmanagement.security;
 
 import io.jsonwebtoken.Claims;
+import jakarta.annotation.PostConstruct;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.io.Decoders;
@@ -23,6 +24,14 @@ public class JwtService {
 
     @Value("${jwt.expiration}")
     private long jwtExpiration;
+
+    @PostConstruct
+    public void validateConfiguration() {
+        getSigningKey();
+        if (jwtExpiration <= 0 || jwtExpiration > 86400000L) {
+            throw new IllegalStateException("JWT expiration must be between 1 and 86400000 milliseconds");
+        }
+    }
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);

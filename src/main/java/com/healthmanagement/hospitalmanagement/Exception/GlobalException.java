@@ -199,6 +199,16 @@ public class GlobalException {
         );
     }
 
+    @ExceptionHandler({jakarta.persistence.OptimisticLockException.class, org.springframework.dao.OptimisticLockingFailureException.class})
+    public ResponseEntity<ErrorResponse> handleVersionConflict(Exception ex) {
+        return buildError(HttpStatus.CONFLICT, "Record changed; reload and retry");
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidArgument(IllegalArgumentException ex) {
+        return buildError(HttpStatus.BAD_REQUEST, "Invalid request parameters or values");
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneralException(
             Exception ex) {

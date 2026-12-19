@@ -44,7 +44,7 @@ public class BillingService {
     @Transactional
     public InvoiceResponse createInvoice(InvoiceCreateRequest request, Long actorId) {
         User actor=requireStaff(actorId);
-        Appointment appointment=appointments.findByIdForUpdate(request.appointmentId()).orElseThrow(() -> new IllegalArgumentException("Appointment not found"));
+        Appointment appointment=appointments.findByIdForUpdate(request.appointmentId()).orElseThrow(() -> new com.healthmanagement.hospitalmanagement.Exception.ResourceNotFound("Appointment not found"));
         if (appointment.getStatus()!=AppointmentStatus.COMPLETED) throw new com.healthmanagement.hospitalmanagement.Exception.BusinessRuleException("Invoice can only be created for a completed appointment");
         if (invoices.existsByAppointment_IdAndStatusNot(appointment.getId(), InvoiceStatus.CANCELLED)) throw new com.healthmanagement.hospitalmanagement.Exception.BusinessRuleException("An active invoice already exists for this appointment");
         Invoice invoice=new Invoice(); invoice.setReference(invoiceReferences.generate()); invoice.setAppointment(appointment);
@@ -99,12 +99,13 @@ public class BillingService {
 
     @Transactional
     public RefundResponse recordRefund(Long paymentId, RefundRequest request, Long actorId) {
-        User actor=users.findByIdForUpdate(actorId).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        User actor=users.findByIdForUpdate(actorId).orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("User not found"));
         if(actor.getRole()!=role.ADMIN) throw new org.springframework.security.access.AccessDeniedException("Only administrators can record refunds");
         Optional<Refund> duplicate=refunds.findByIdempotencyKey(request.idempotencyKey());
         if(duplicate.isPresent()) { Refund existing=duplicate.get(); if(!Objects.equals(existing.getPayment().getId(),paymentId) || existing.getAmount().compareTo(request.amount())!=0 || !Objects.equals(existing.getReason(),request.reason().trim()) || !Objects.equals(existing.getExternalReference(),trim(request.externalReference()))) throw new com.healthmanagement.hospitalmanagement.Exception.BusinessRuleException("Idempotency key already used for another refund"); return refundResponse(existing); }
-        Payment payment=payments.findByIdForUpdate(paymentId).orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+        Payment payment=payments.findByIdForUpdate(paymentId).orElseThrow(() -> new com.healthmanagement.hospitalmanagement.Exception.ResourceNotFound("Payment not found"));
         BigDecimal amount=money(request.amount());
+        if(payment.getVersion()!=request.version()) throw new jakarta.persistence.OptimisticLockException("Payment version conflict");
         BigDecimal available=money(payment.getAmount().subtract(payment.getRefundedAmount()));
         if(amount.compareTo(available)>0) throw new IllegalArgumentException("Refund exceeds refundable payment amount");
         Invoice invoice=lockInvoice(payment.getInvoice().getId());
@@ -118,13 +119,13 @@ public class BillingService {
         invoice.setPaidAmount(money(invoice.getPaidAmount().subtract(amount)));
         invoice.setBalanceAmount(money(invoice.getTotalAmount().subtract(invoice.getPaidAmount())));
         invoice.setStatus(invoice.getBalanceAmount().compareTo(ZERO)==0 ? InvoiceStatus.PAID : (invoice.getPaidAmount().compareTo(ZERO)>0 ? InvoiceStatus.PARTIALLY_PAID : InvoiceStatus.UNPAID));
-        Invoice saved=invoices.saveAndFlush(invoice); audit(saved,actor,BillingAction.REFUND_RECORDED,"Refund "+refund.getReference()+": "+request.reason(),null,snapshot(saved));
+        Invoice saved=invoices.saveAndFlush(invoice); audit(saved,actor,BillingAction.REFUND_RECORDED,refund.getReason(),null,snapshot(saved,refund.getReference()));
         return refundResponse(refund);
     }
 
     @Transactional
     public InvoiceResponse cancelInvoice(Long invoiceId, InvoiceCancelRequest request, Long actorId) {
-        User actor=users.findByIdForUpdate(actorId).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        User actor=users.findByIdForUpdate(actorId).orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("User not found"));
         if(actor.getRole()!=role.ADMIN) throw new org.springframework.security.access.AccessDeniedException("Only administrators can cancel invoices");
         Invoice invoice=lockInvoice(invoiceId);
         if(invoice.getVersion()!=request.version()) throw new jakarta.persistence.OptimisticLockException("Invoice version conflict");
@@ -136,28 +137,28 @@ public class BillingService {
 
     @Transactional(readOnly=true)
     public InvoiceResponse getInvoice(Long invoiceId, Long actorId) {
-        Invoice invoice=invoices.findById(invoiceId).orElseThrow(() -> new IllegalArgumentException("Invoice not found"));
+        Invoice invoice=invoices.findById(invoiceId).orElseThrow(() -> new com.healthmanagement.hospitalmanagement.Exception.ResourceNotFound("Invoice not found"));
         authorizeInvoiceRead(invoice,actorId); return response(invoice);
     }
 
     @Transactional(readOnly=true)
     public Page<InvoiceResponse> getPatientInvoices(Long patientId, Long actorId, Pageable pageable) {
-        User actor=users.findById(actorId).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        User actor=users.findById(actorId).orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("User not found"));
         if(actor.getRole()!=role.ADMIN && actor.getRole()!=role.RECEPTIONIST && !(actor.getRole()==role.PATIENT && patients.findByUser_Id(actor.getId()).map(p -> Objects.equals(p.getId(),patientId)).orElse(false))) throw new org.springframework.security.access.AccessDeniedException("Access denied");
         return invoices.findByAppointment_Patient_IdAndStatusNotIn(patientId,List.of(InvoiceStatus.DRAFT),pageable).map(this::response);
     }
 
     @Transactional(readOnly=true)
     public Page<BillingHistoryResponse> getHistory(Long invoiceId, Long actorId, Pageable pageable) {
-        Invoice invoice=invoices.findById(invoiceId).orElseThrow(() -> new IllegalArgumentException("Invoice not found"));
-        User actor=users.findById(actorId).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        Invoice invoice=invoices.findById(invoiceId).orElseThrow(() -> new com.healthmanagement.hospitalmanagement.Exception.ResourceNotFound("Invoice not found"));
+        User actor=users.findById(actorId).orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("User not found"));
         if(actor.getRole()!=role.ADMIN && actor.getRole()!=role.RECEPTIONIST) throw new org.springframework.security.access.AccessDeniedException("Access denied");
         return history.findByInvoice_IdOrderByCreatedAtAscIdAsc(invoiceId,pageable).map(h -> new BillingHistoryResponse(h.getId(),h.getActor().getId(),h.getAction(),h.getReason(),h.getPreviousSnapshot(),h.getNewSnapshot(),h.getCreatedAt()));
     }
 
     @Transactional(readOnly=true)
     public BillingStatisticsResponse statistics(LocalDate from, LocalDate to, Long actorId) {
-        User actor=users.findById(actorId).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        User actor=users.findById(actorId).orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("User not found"));
         if(actor.getRole()!=role.ADMIN) throw new org.springframework.security.access.AccessDeniedException("Only administrators can view billing statistics");
         if(from==null || to==null || to.isBefore(from) || ChronoUnit.DAYS.between(from,to)>366) throw new IllegalArgumentException("Invalid date range");
         LocalDateTime start=from.atStartOfDay(), end=to.plusDays(1).atStartOfDay();
@@ -169,9 +170,11 @@ public class BillingService {
 
     @Transactional(readOnly=true)
     public Page<InvoiceResponse> listInvoices(InvoiceStatus status, Long actorId, Pageable pageable) {
-        User actor=users.findById(actorId).orElseThrow();
+        User actor=users.findById(actorId).orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("User not found"));
         if(actor.getRole()==role.PATIENT) {
             Long patientId=patients.findByUser_Id(actorId).orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("Patient profile required")).getId();
+            if(status==InvoiceStatus.DRAFT) return Page.empty(pageable);
+            if(status!=null) return invoices.findByAppointment_Patient_IdAndStatus(patientId,status,pageable).map(this::response);
             return getPatientInvoices(patientId,actorId,pageable);
         }
         if(actor.getRole()!=role.ADMIN && actor.getRole()!=role.RECEPTIONIST) throw new org.springframework.security.access.AccessDeniedException("Access denied");
@@ -192,7 +195,7 @@ public class BillingService {
         for(InvoiceItemRequest request:requests) {
             InvoiceItem item=new InvoiceItem(); item.setInvoice(invoice); item.setType(InvoiceItemType.SERVICE);
             item.setDescription(request.description().trim()); item.setQuantity(request.quantity()); item.setUnitPrice(money(request.unitPrice()));
-            item.setAmount(money(item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))); invoice.getItems().add(item);
+            item.setAmount(money(item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))); validateInvoiceAmount(item.getAmount()); invoice.getItems().add(item);
         }
     }
     private void recalculate(Invoice invoice,BigDecimal discount,BigDecimal taxRate) {
@@ -200,18 +203,21 @@ public class BillingService {
         BigDecimal discountAmount=money(discount);
         if(discountAmount.compareTo(subtotal)>0) throw new IllegalArgumentException("Discount cannot exceed subtotal");
         BigDecimal taxable=subtotal.subtract(discountAmount); BigDecimal tax=money(taxable.multiply(taxRate).divide(new BigDecimal("100"),2,RoundingMode.HALF_UP));
+        validateInvoiceAmount(subtotal); validateInvoiceAmount(tax); validateInvoiceAmount(taxable.add(tax));
         invoice.setSubtotal(money(subtotal)); invoice.setDiscountAmount(discountAmount); invoice.setTaxRate(taxRate);
         invoice.setTaxAmount(tax); invoice.setTotalAmount(money(taxable.add(tax))); invoice.setPaidAmount(ZERO);
         invoice.setRefundedAmount(ZERO); invoice.setBalanceAmount(invoice.getTotalAmount());
     }
-    private User requireStaff(Long id) { User u=users.findByIdForUpdate(id).orElseThrow(() -> new IllegalArgumentException("User not found")); if(u.getRole()!=role.ADMIN && u.getRole()!=role.RECEPTIONIST) throw new org.springframework.security.access.AccessDeniedException("Billing staff access required"); return u; }
-    private Invoice lockInvoice(Long id) { return invoices.findByIdForUpdate(id).orElseThrow(() -> new IllegalArgumentException("Invoice not found")); }
-    private void authorizeInvoiceRead(Invoice invoice,Long actorId) { User u=users.findById(actorId).orElseThrow(() -> new IllegalArgumentException("User not found")); if(u.getRole()==role.ADMIN || u.getRole()==role.RECEPTIONIST) return; if(u.getRole()==role.PATIENT && invoice.getStatus()!=InvoiceStatus.DRAFT && patients.findByUser_Id(u.getId()).map(p -> Objects.equals(p.getId(),invoice.getAppointment().getPatient().getId())).orElse(false)) return; throw new org.springframework.security.access.AccessDeniedException("Access denied"); }
+    private User requireStaff(Long id) { User u=users.findByIdForUpdate(id).orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("User not found")); if(u.getRole()!=role.ADMIN && u.getRole()!=role.RECEPTIONIST) throw new org.springframework.security.access.AccessDeniedException("Billing staff access required"); return u; }
+    private Invoice lockInvoice(Long id) { return invoices.findByIdForUpdate(id).orElseThrow(() -> new com.healthmanagement.hospitalmanagement.Exception.ResourceNotFound("Invoice not found")); }
+    private void authorizeInvoiceRead(Invoice invoice,Long actorId) { User u=users.findById(actorId).orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("User not found")); if(u.getRole()==role.ADMIN || u.getRole()==role.RECEPTIONIST) return; if(u.getRole()==role.PATIENT && invoice.getStatus()!=InvoiceStatus.DRAFT && patients.findByUser_Id(u.getId()).map(p -> Objects.equals(p.getId(),invoice.getAppointment().getPatient().getId())).orElse(false)) return; throw new org.springframework.security.access.AccessDeniedException("Access denied"); }
     private void audit(Invoice invoice,User actor,BillingAction action,String reason,String previous,String current) { BillingHistory h=new BillingHistory(); h.setInvoice(invoice); h.setActor(actor); h.setAction(action); h.setReason(reason); h.setPreviousSnapshot(previous); h.setNewSnapshot(current); history.save(h); }
-    private String snapshot(Invoice i) { try { return mapper.writeValueAsString(Map.of("reference",i.getReference(),"status",i.getStatus().name(),"subtotal",i.getSubtotal(),"discount",i.getDiscountAmount(),"tax",i.getTaxAmount(),"total",i.getTotalAmount(),"paid",i.getPaidAmount(),"refunded",i.getRefundedAmount(),"balance",i.getBalanceAmount())); } catch(JacksonException e) { throw new IllegalStateException("Could not create billing audit snapshot",e); } }
+    private String snapshot(Invoice i) { return snapshot(i,null); }
+    private String snapshot(Invoice i,String refundReference) { try { Map<String,Object> values=new java.util.HashMap<>(Map.of("reference",i.getReference(),"status",i.getStatus().name(),"subtotal",i.getSubtotal(),"discount",i.getDiscountAmount(),"tax",i.getTaxAmount(),"total",i.getTotalAmount(),"paid",i.getPaidAmount(),"refunded",i.getRefundedAmount(),"balance",i.getBalanceAmount())); if(refundReference!=null) values.put("refundReference",refundReference); return mapper.writeValueAsString(values); } catch(JacksonException e) { throw new IllegalStateException("Could not create billing audit snapshot",e); } }
     private InvoiceResponse response(Invoice i) { List<InvoiceItemResponse> lines=i.getItems().stream().map(x -> new InvoiceItemResponse(x.getId(),x.getType(),x.getDescription(),x.getQuantity(),x.getUnitPrice(),x.getAmount())).toList(); return new InvoiceResponse(i.getId(),i.getReference(),i.getAppointment().getId(),i.getAppointment().getPatient().getId(),i.getStatus(),i.getSubtotal(),i.getDiscountAmount(),i.getTaxRate(),i.getTaxAmount(),i.getTotalAmount(),i.getPaidAmount(),i.getRefundedAmount(),i.getBalanceAmount(),i.getCurrency(),lines,i.getIssuedAt(),i.getCancelledAt(),i.getCancellationReason(),i.getCreatedAt(),i.getUpdatedAt(),i.getVersion()); }
     private PaymentResponse paymentResponse(Payment p) { return new PaymentResponse(p.getId(),p.getReference(),p.getInvoice().getId(),p.getMethod(),p.getStatus(),p.getAmount(),p.getRefundedAmount(),p.getExternalReference(),p.getCreatedAt(),p.getVersion()); }
     private RefundResponse refundResponse(Refund r) { return new RefundResponse(r.getId(),r.getReference(),r.getPayment().getId(),r.getAmount(),r.getStatus(),r.getReason(),r.getExternalReference(),r.getCreatedAt()); }
+    private void validateInvoiceAmount(BigDecimal amount) { if(amount.abs().compareTo(new BigDecimal("999999999999.99"))>0) throw new IllegalArgumentException("Invoice amount exceeds supported precision"); }
     private BigDecimal money(BigDecimal value) { return value.setScale(2,RoundingMode.HALF_UP); }
     private BigDecimal nvl(BigDecimal value) { return value==null?ZERO:value; }
     private String trim(String value) { return value==null || value.isBlank()?null:value.trim(); }

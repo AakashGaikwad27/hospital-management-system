@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 public interface InvoiceRepository extends JpaRepository<Invoice,Long> {
  boolean existsByAppointment_IdAndStatusNot(Long appointmentId, InvoiceStatus status);
  Page<Invoice> findByAppointment_Patient_IdAndStatusNotIn(Long patientId, Collection<InvoiceStatus> statuses, Pageable pageable);
+ Page<Invoice> findByAppointment_Patient_IdAndStatus(Long patientId, InvoiceStatus status, Pageable pageable);
  Page<Invoice> findByStatus(InvoiceStatus status, Pageable pageable);
  @Query("select coalesce(sum(i.balanceAmount),0) from Invoice i where i.status in :statuses") BigDecimal sumOutstanding(@Param("statuses") Collection<InvoiceStatus> statuses);
  long countByIssuedAtGreaterThanEqualAndIssuedAtLessThan(LocalDateTime from, LocalDateTime to);
