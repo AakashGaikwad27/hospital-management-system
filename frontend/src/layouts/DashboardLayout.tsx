@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import useAuth from '../hooks/useAuth'
 import {
   Activity,
   LayoutDashboard,
@@ -16,6 +17,8 @@ import {
   Sun,
   Moon,
   ChevronRight,
+  LogOut,
+  UserCircle,
 } from 'lucide-react'
 
 const navigation = [
@@ -40,10 +43,11 @@ export default function DashboardLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [darkMode, setDarkMode] = useState(false)
 
+  const { user, logout } = useAuth()
+
   return (
     <div className={darkMode ? 'dark' : ''}>
       <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-
         {sidebarOpen && (
           <button
             aria-label="Close navigation"
@@ -66,6 +70,7 @@ export default function DashboardLayout({
               <h1 className="text-xl font-bold">
                 HMS <span className="text-teal-400">2.0</span>
               </h1>
+
               <p className="text-xs text-slate-400">
                 Healthcare Management
               </p>
@@ -97,7 +102,9 @@ export default function DashboardLayout({
                   }`}
                 >
                   <Icon size={19} />
+
                   <span>{name}</span>
+
                   {name === 'Overview' && (
                     <ChevronRight size={16} className="ml-auto" />
                   )}
@@ -107,9 +114,32 @@ export default function DashboardLayout({
           </nav>
 
           <div className="border-t border-slate-800 p-5">
-            <p className="text-sm font-medium">HMS Workspace</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Development Version 2.0
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-teal-500/15">
+                <UserCircle size={26} className="text-teal-400" />
+              </div>
+
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">
+                  {user?.firstname} {user?.lastname}
+                </p>
+
+                <p className="mt-1 text-xs text-slate-400">
+                  {user?.role}
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={logout}
+              className="mt-4 flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-red-400 transition-colors hover:bg-red-500/10"
+            >
+              <LogOut size={18} />
+              Sign out
+            </button>
+
+            <p className="mt-3 text-center text-xs text-slate-600">
+              HMS Development Version 2.0
             </p>
           </div>
         </aside>
@@ -129,19 +159,41 @@ export default function DashboardLayout({
                 <h2 className="text-lg font-semibold">
                   Hospital Workspace
                 </h2>
+
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Dashboard overview
                 </p>
               </div>
             </div>
 
-            <button
-              aria-label="Toggle color theme"
-              onClick={() => setDarkMode(!darkMode)}
-              className="rounded-xl border border-slate-200 p-3 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-            >
-              {darkMode ? <Sun size={20} /> : <Moon size={20} />}
-            </button>
+            <div className="flex items-center gap-4">
+              <button
+                aria-label="Toggle color theme"
+                onClick={() => setDarkMode(!darkMode)}
+                className="rounded-xl border border-slate-200 p-3 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+              >
+                {darkMode ? <Sun size={20} /> : <Moon size={20} />}
+              </button>
+
+              <div className="hidden items-center gap-3 border-l border-slate-200 pl-4 dark:border-slate-700 sm:flex">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-500/10">
+                  <UserCircle
+                    size={24}
+                    className="text-teal-600 dark:text-teal-400"
+                  />
+                </div>
+
+                <div>
+                  <p className="text-sm font-semibold">
+                    {user?.firstname} {user?.lastname}
+                  </p>
+
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {user?.role}
+                  </p>
+                </div>
+              </div>
+            </div>
           </header>
 
           <main className="p-5 lg:p-8">
