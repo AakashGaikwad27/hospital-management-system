@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
+
 import {
   Activity,
   LayoutDashboard,
@@ -22,15 +24,15 @@ import {
 } from 'lucide-react'
 
 const navigation = [
-  { name: 'Overview', icon: LayoutDashboard },
-  { name: 'Patients', icon: Users },
-  { name: 'Doctors', icon: Stethoscope },
-  { name: 'Departments', icon: Building2 },
-  { name: 'Appointments', icon: CalendarDays },
-  { name: 'Medical Records', icon: ClipboardList },
-  { name: 'Prescriptions', icon: Pill },
-  { name: 'Billing', icon: Receipt },
-  { name: 'Settings', icon: Settings },
+  { name: 'Overview', icon: LayoutDashboard, path: '/admin' },
+  { name: 'Patients', icon: Users, path: '/admin/patients' },
+  { name: 'Doctors', icon: Stethoscope, path: null },
+  { name: 'Departments', icon: Building2, path: null },
+  { name: 'Appointments', icon: CalendarDays, path: null },
+  { name: 'Medical Records', icon: ClipboardList, path: null },
+  { name: 'Prescriptions', icon: Pill, path: null },
+  { name: 'Billing', icon: Receipt, path: null },
+  { name: 'Settings', icon: Settings, path: null },
 ]
 
 interface DashboardLayoutProps {
@@ -43,11 +45,24 @@ export default function DashboardLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [darkMode, setDarkMode] = useState(false)
 
+  const navigate = useNavigate()
+  const location = useLocation()
   const { user, logout } = useAuth()
+
+  const currentPage =
+    navigation.find(
+      (item) => item.path === location.pathname,
+    )?.name ?? 'Overview'
+
+  function handleLogout() {
+    logout()
+    navigate('/login', { replace: true })
+  }
 
   return (
     <div className={darkMode ? 'dark' : ''}>
       <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+
         {sidebarOpen && (
           <button
             aria-label="Close navigation"
@@ -58,7 +73,9 @@ export default function DashboardLayout({
 
         <aside
           className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-slate-950 text-white transition-transform duration-300 lg:translate-x-0 ${
-            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+            sidebarOpen
+              ? 'translate-x-0'
+              : '-translate-x-full'
           }`}
         >
           <div className="flex h-20 items-center gap-3 border-b border-slate-800 px-6">
@@ -91,36 +108,56 @@ export default function DashboardLayout({
             </p>
 
             <div className="space-y-2">
-              {navigation.map(({ name, icon: Icon }) => (
-                <button
-                  key={name}
-                  disabled={name !== 'Overview'}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm ${
-                    name === 'Overview'
-                      ? 'bg-teal-500/15 text-teal-400'
-                      : 'cursor-not-allowed text-slate-500'
-                  }`}
-                >
-                  <Icon size={19} />
+              {navigation.map(({ name, icon: Icon, path }) => {
+                const active = location.pathname === path
 
-                  <span>{name}</span>
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    disabled={!path}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => {
+                      if (path) {
+                        navigate(path)
+                        setSidebarOpen(false)
+                      }
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition-colors ${
+                      active
+                        ? 'bg-teal-500/15 text-teal-400'
+                        : path
+                          ? 'text-slate-300 hover:bg-slate-800'
+                          : 'cursor-not-allowed text-slate-500'
+                    }`}
+                  >
+                    <Icon size={19} />
 
-                  {name === 'Overview' && (
-                    <ChevronRight size={16} className="ml-auto" />
-                  )}
-                </button>
-              ))}
+                    <span>{name}</span>
+
+                    {active && (
+                      <ChevronRight
+                        size={16}
+                        className="ml-auto"
+                      />
+                    )}
+                  </button>
+                )
+              })}
             </div>
           </nav>
 
           <div className="border-t border-slate-800 p-5">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-teal-500/15">
-                <UserCircle size={26} className="text-teal-400" />
+              <div className="rounded-full bg-teal-500/10 p-2">
+                <UserCircle
+                  size={30}
+                  className="text-teal-400"
+                />
               </div>
 
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">
+                <p className="truncate text-sm font-semibold">
                   {user?.firstname} {user?.lastname}
                 </p>
 
@@ -131,14 +168,15 @@ export default function DashboardLayout({
             </div>
 
             <button
-              onClick={logout}
-              className="mt-4 flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-red-400 transition-colors hover:bg-red-500/10"
+              type="button"
+              onClick={handleLogout}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 px-4 py-3 text-sm text-slate-300 transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
             >
               <LogOut size={18} />
               Sign out
             </button>
 
-            <p className="mt-3 text-center text-xs text-slate-600">
+            <p className="mt-4 text-center text-xs text-slate-600">
               HMS Development Version 2.0
             </p>
           </div>
@@ -161,7 +199,7 @@ export default function DashboardLayout({
                 </h2>
 
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Dashboard overview
+                  {currentPage}
                 </p>
               </div>
             </div>
@@ -172,15 +210,17 @@ export default function DashboardLayout({
                 onClick={() => setDarkMode(!darkMode)}
                 className="rounded-xl border border-slate-200 p-3 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
               >
-                {darkMode ? <Sun size={20} /> : <Moon size={20} />}
+                {darkMode ? (
+                  <Sun size={20} />
+                ) : (
+                  <Moon size={20} />
+                )}
               </button>
 
               <div className="hidden items-center gap-3 border-l border-slate-200 pl-4 dark:border-slate-700 sm:flex">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-500/10">
-                  <UserCircle
-                    size={24}
-                    className="text-teal-600 dark:text-teal-400"
-                  />
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-500/10 font-semibold text-teal-600">
+                  {user?.firstname.charAt(0)}
+                  {user?.lastname.charAt(0)}
                 </div>
 
                 <div>
@@ -188,8 +228,8 @@ export default function DashboardLayout({
                     {user?.firstname} {user?.lastname}
                   </p>
 
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {user?.role}
+                  <p className="text-xs text-slate-500">
+                    Administrator
                   </p>
                 </div>
               </div>

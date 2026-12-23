@@ -22,6 +22,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import com.healthmanagement.hospitalmanagement.Enum.patientstatus;
+import com.healthmanagement.hospitalmanagement.dto.PatientStatusRequest;
+import com.healthmanagement.hospitalmanagement.dto.PatientProfileUpdateRequest;
 
 import java.util.List;
 
@@ -59,6 +62,43 @@ public class PatientService {
                 .stream()
                 .map(pm::toResponse)
                 .toList();
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @PreAuthorize("hasRole('ADMIN')")
+    public PatientResponse updateProfile(
+            Long id,
+            PatientProfileUpdateRequest request) {
+
+        Patient patient = findPatientByIdForUpdate(id);
+
+        PatientRequest updateRequest = new PatientRequest();
+
+        updateRequest.setPatientcode(request.getPatientcode());
+        updateRequest.setFirstname(request.getFirstname());
+        updateRequest.setLastname(request.getLastname());
+        updateRequest.setAge(request.getAge());
+        updateRequest.setGender(request.getGender());
+        updateRequest.setMobile(request.getMobile());
+        updateRequest.setEmail(request.getEmail());
+        updateRequest.setBloodgroup(request.getBloodgroup());
+        updateRequest.setAddress(request.getAddress());
+        updateRequest.setEmergencycontact(request.getEmergencycontact());
+        updateRequest.setAdmitdate(request.getAdmitdate());
+
+        updateRequest.setAadhar(patient.getAadhar());
+        updateRequest.setStatus(patient.getStatus());
+
+        validateDuplicates(updateRequest, id);
+        validateLinkedPatientContact(patient, updateRequest);
+
+        pm.updatePatientFromRequest(updateRequest, patient);
+
+        Patient updatedPatient = pe.save(patient);
+
+        log.info("Patient {} profile updated successfully", id);
+
+        return pm.toResponse(updatedPatient);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -211,6 +251,30 @@ public class PatientService {
                 user.getLastlogin(),
                 user.getCreatedat()
         );
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @PreAuthorize("hasRole('ADMIN')")
+    public PatientResponse updateStatus(
+            Long id,
+            PatientStatusRequest request) {
+
+        Patient patient = findPatientByIdForUpdate(id);
+
+        patientstatus previousStatus = patient.getStatus();
+
+        patient.setStatus(request.status());
+
+        Patient updatedPatient = pe.save(patient);
+
+        log.info(
+                "Patient {} status changed from {} to {}",
+                id,
+                previousStatus,
+                request.status()
+        );
+
+        return pm.toResponse(updatedPatient);
     }
 
     private Patient findPatientById(Long id) {

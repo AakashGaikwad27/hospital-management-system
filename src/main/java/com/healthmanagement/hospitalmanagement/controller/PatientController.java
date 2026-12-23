@@ -11,9 +11,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
+import com.healthmanagement.hospitalmanagement.dto.PatientStatusRequest;
 import java.time.LocalDateTime;
 import java.util.List;
+import com.healthmanagement.hospitalmanagement.dto.PatientProfileUpdateRequest;
 
 @RestController
 @RequestMapping("/patient")
@@ -33,6 +34,35 @@ public class PatientController {
         return buildResponse(
                 HttpStatus.CREATED,
                 "Patient added successfully",
+                patient
+        );
+    }
+    @PutMapping("/{id}/profile")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<API_Response<PatientResponse>> updateProfile(
+            @PathVariable Long id,
+            @Valid @RequestBody PatientProfileUpdateRequest request) {
+
+        PatientResponse patient = service.updateProfile(id, request);
+
+        return buildResponse(
+                HttpStatus.OK,
+                "Patient profile updated successfully",
+                patient
+        );
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<API_Response<PatientResponse>> updateStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody PatientStatusRequest request) {
+
+        PatientResponse patient = service.updateStatus(id, request);
+
+        return buildResponse(
+                HttpStatus.OK,
+                "Patient status updated successfully",
                 patient
         );
     }

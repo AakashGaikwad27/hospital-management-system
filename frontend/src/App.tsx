@@ -3,6 +3,7 @@ import {
   Routes,
   Route,
   Navigate,
+  Outlet,
 } from 'react-router-dom'
 
 import AuthProvider from './context/AuthProvider'
@@ -10,6 +11,7 @@ import ProtectedRoute from './routes/ProtectedRoute'
 import LoginPage from './pages/auth/LoginPage'
 import DashboardLayout from './layouts/DashboardLayout'
 import AdminDashboard from './pages/admin/AdminDashboard'
+import PatientManagement from './pages/admin/PatientManagement'
 import useAuth from './hooks/useAuth'
 
 function WorkspacePreview({ title }: { title: string }) {
@@ -22,7 +24,9 @@ function WorkspacePreview({ title }: { title: string }) {
           HMS 2.0
         </p>
 
-        <h1 className="mt-4 text-3xl font-bold">{title}</h1>
+        <h1 className="mt-4 text-3xl font-bold">
+          {title}
+        </h1>
 
         <p className="mt-3 text-slate-600">
           Welcome, {user?.firstname} {user?.lastname}
@@ -43,6 +47,16 @@ function WorkspacePreview({ title }: { title: string }) {
   )
 }
 
+function AdminWorkspace() {
+  return (
+    <ProtectedRoute allowedRoles={['ADMIN']}>
+      <DashboardLayout>
+        <Outlet />
+      </DashboardLayout>
+    </ProtectedRoute>
+  )
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -53,18 +67,25 @@ function App() {
             element={<Navigate to="/login" replace />}
           />
 
-          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/login"
+            element={<LoginPage />}
+          />
 
           <Route
             path="/admin"
-            element={
-              <ProtectedRoute allowedRoles={['ADMIN']}>
-                <DashboardLayout>
-                  <AdminDashboard />
-                </DashboardLayout>
-              </ProtectedRoute>
-            }
-          />
+            element={<AdminWorkspace />}
+          >
+            <Route
+              index
+              element={<AdminDashboard />}
+            />
+
+            <Route
+              path="patients"
+              element={<PatientManagement />}
+            />
+          </Route>
 
           <Route
             path="/doctor"
